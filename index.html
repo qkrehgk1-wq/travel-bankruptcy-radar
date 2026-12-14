@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여행 파산 관측소 · 여행이 끝나기 전에 통장이 끝나는 날</title>
+<meta name="description" content="여행 예산이 바닥나는 날짜와 시각을 미리 찍어주는 소비 시뮬레이터">
+<style>
+  :root{
+    --bg:#FFF7ED; --card:#FFFFFF; --ink:#0F172A; --muted:#64748B; --line:#E7E1D8;
+    --orange:#EA580C; --teal:#0891B2; --red:#DC2626; --green:#16A34A; --amber:#D97706;
+    --shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 28px rgba(15,23,42,.06);
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    font-feature-settings:"tnum" on,"lnum" on;
+    -webkit-font-smoothing:antialiased; line-height:1.55;
+  }
+  .num,.money{font-variant-numeric:tabular-nums}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 16px 72px}
+  header.top{position:sticky;top:0;z-index:20;background:rgba(255,247,237,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .top-in{max-width:1000px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:-.02em}
+  .logo svg{width:22px;height:22px}
+  .top-sub{font-size:12px;color:var(--muted);margin-left:auto;text-align:right}
+  .aurora{
+    position:relative;overflow:hidden;border-radius:0 0 28px 28px;
+    background:linear-gradient(115deg,#FFE0B8 0%,#FFC39A 28%,#8FDCE8 62%,#FFD9C2 88%,#FFE7C8 100%);
+    background-size:280% 280%;animation:flow 11s ease-in-out infinite alternate;
+  }
+  @keyframes flow{0%{background-position:0% 40%}100%{background-position:100% 60%}}
+  @media (prefers-reduced-motion: reduce){.aurora{animation:none}}
+  .hero{padding:34px 0 30px;text-align:center}
+  .hero h1{font-size:clamp(26px,4.6vw,40px);margin:0 0 6px;letter-spacing:-.03em;font-weight:900}
+  .hero p.sub{margin:0;color:#3F3A33;font-size:clamp(13px,2.2vw,15px);font-weight:600}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}
+  @media (max-width:720px){.cards{grid-template-columns:repeat(2,1fr)}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .card .label{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+  .card .value{font-size:clamp(18px,2.9vw,24px);font-weight:900;letter-spacing:-.03em;margin-top:6px;word-break:keep-all}
+  .card .hint{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .value.red{color:var(--red)} .value.teal{color:var(--teal)} .value.orange{color:var(--orange)}
+  .verdict{margin:14px auto 0;max-width:760px;background:rgba(255,255,255,.78);border:1px solid rgba(15,23,42,.06);border-radius:16px;padding:12px 16px;font-weight:800;letter-spacing:-.02em}
+  .verdict small{display:block;font-weight:600;color:var(--muted);font-size:12px;margin-top:2px}
+  .mini{height:6px;border-radius:999px;background:#F1EAE0;margin-top:9px;overflow:hidden}
+  .mini > i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--orange));border-radius:999px}
+  section{margin-top:26px}
+  h2.sec{font-size:15px;font-weight:900;letter-spacing:-.02em;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  h2.sec .tag{font-size:11px;font-weight:800;color:var(--muted);background:#F3EDE4;border-radius:999px;padding:2px 8px}
+  .panel{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .grid-setup{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media (max-width:760px){.grid-setup{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:460px){.grid-setup{grid-template-columns:1fr}}
+  label.f{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:5px}
+  input,select{font:inherit;color:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#FFFDFA;font-variant-numeric:tabular-nums}
+  input:focus,select:focus{outline:2px solid rgba(8,145,178,.35);outline-offset:1px;border-color:#9AD9E6}
+  .unit{display:flex;align-items:center;gap:8px}
+  .unit .suffix{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;min-width:520px}
+  th,td{padding:9px 8px;border-bottom:1px solid #F0EAE1;font-size:13.5px;text-align:left;vertical-align:middle}
+  th{font-size:11.5px;color:var(--muted);font-weight:800;letter-spacing:.01em;background:#FFFBF5;position:sticky;top:0}
+  td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  tbody tr.dim{opacity:.42}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+  .catcell{display:flex;align-items:center;gap:6px;min-width:120px}
+  .catcell select{padding:8px 10px}
+  .rowact{display:flex;justify-content:center}
+  button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  .btn{border-radius:12px;padding:10px 14px;font-weight:800;font-size:13.5px;letter-spacing:-.01em;transition:transform .06s ease,filter .15s ease}
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--ink);color:#fff}
+  .btn-ghost{background:#F5EEE4;color:var(--ink)}
+  .btn-soft{background:#E9F6F9;color:#0E7490}
+  .btn-danger{background:#FDECEC;color:var(--red)}
+  .btn-line{border:1px solid var(--line);background:#fff}
+  .del{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#FDECEC;color:var(--red)}
+  .del svg{width:15px;height:15px}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .sumline{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-top:14px;font-size:13px;color:var(--muted)}
+  .sumline b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .stack{display:flex;height:14px;border-radius:999px;overflow:hidden;margin-top:10px;background:#F1EAE0}
+  .stack span{display:block;height:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+  .legend i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+  .chart-wrap{position:relative}
+  svg.chart{width:100%;height:auto;display:block;touch-action:pan-y}
+  .tooltip{position:absolute;pointer-events:none;background:#0F172A;color:#fff;border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.35;opacity:0;transition:opacity .1s ease;white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+  .tooltip.on{opacity:1}
+  .badge{display:inline-block;font-size:11.5px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .b-safe{background:#E8F7EE;color:#15803D}
+  .b-warn{background:#FDF1DF;color:#B45309}
+  .b-fail{background:#FDECEC;color:#B91C1C}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:760px){.two{grid-template-columns:1fr}}
+  .big{font-size:clamp(20px,3.4vw,28px);font-weight:900;letter-spacing:-.03em;margin:4px 0 2px}
+  .sub{font-size:12.5px;color:var(--muted);margin:0}
+  .receipt{position:relative;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 18px 18px;overflow:hidden}
+  .receipt:before,.receipt:after{content:"";position:absolute;left:0;right:0;height:14px;background:radial-gradient(circle at 7px 7px,transparent 6px,#FFF7ED 6.5px) 0 0/14px 14px repeat-x}
+  .receipt:before{top:-1px}
+  .receipt:after{bottom:-1px;transform:rotate(180deg)}
+  .receipt h3{margin:0;font-size:13px;letter-spacing:.08em;color:var(--muted);font-weight:800}
+  .rline{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #E7DFD3;font-size:13px}
+  .rline:last-of-type{border-bottom:none}
+  .rline b{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rtotal{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;padding-top:12px;border-top:2px dashed #D9CFBF;font-size:14px;font-weight:800}
+  .rtotal b{font-size:20px;color:var(--red);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .simbar{display:flex;align-items:center;gap:12px;margin-top:8px}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:26px;background:transparent;padding:0;border:none}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:linear-gradient(90deg,var(--teal),var(--orange))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--orange);margin-top:-7px;box-shadow:0 1px 4px rgba(15,23,42,.25)}
+  input[type=range]::-moz-range-track{height:8px;border-radius:999px;background:linear-gradient(90deg,var(--teal),var(--orange))}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--orange)}
+  .simval{min-width:88px;text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  @media (max-width:760px){.presets{grid-template-columns:repeat(2,1fr)}}
+  .preset{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;box-shadow:var(--shadow)}
+  .preset b{display:block;font-size:13.5px;letter-spacing:-.02em}
+  .preset span{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .preset[aria-pressed=true]{border-color:var(--orange);box-shadow:0 0 0 2px rgba(234,88,12,.18),var(--shadow)}
+  details.formula{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px}
+  details.formula summary{cursor:pointer;font-weight:900;font-size:13.5px;letter-spacing:-.01em}
+  details.formula ol{margin:10px 0 0;padding-left:20px;font-size:13px;color:#334155}
+  details.formula li{margin:5px 0}
+  .notice{display:flex;gap:10px;align-items:flex-start;background:#FFF4E6;border:1px solid #F6DCC0;color:#7C4A16;border-radius:14px;padding:11px 13px;font-size:12.5px;font-weight:700;margin-top:12px}
+  .notice svg{width:16px;height:16px;flex:none;margin-top:2px}
+  footer.foot{margin-top:34px;text-align:center;font-size:11.5px;color:#8A8175;line-height:1.7}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <span class="logo">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17.5 8.2 11l3.6 3.2L20.5 5" stroke="#EA580C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.6 5h4.9v4.8" stroke="#0891B2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" stroke="#0F172A" stroke-width="2" stroke-linecap="round" opacity=".25"/></svg>
+      여행 파산 관측소
+    </span>
+    <span class="top-sub">여행이 끝나기 전에<br>통장이 끝나는 날</span>
+  </div>
+</header>
+
+<div class="aurora">
+  <div class="wrap hero">
+    <h1>여행 파산 관측소</h1>
+    <p class="sub">며칠째 몇 시에 잔고가 0원이 되는지, 출발 전에 미리 찍어 봅니다.</p>
+    <div class="cards">
+      <div class="card">
+        <div class="label">지금까지 쓴 돈</div>
+        <div class="value orange" id="v-total">—</div>
+        <div class="hint" id="v-total-hint">예산 대비 —</div>
+        <div class="mini"><i id="v-total-bar" style="width:0%"></i></div>
+      </div>
+      <div class="card">
+        <div class="label">남은 예산</div>
+        <div class="value" id="v-left">—</div>
+        <div class="hint" id="v-left-hint">—</div>
+      </div>
+      <div class="card">
+        <div class="label">파산 D-day</div>
+        <div class="value red" id="v-dday">—</div>
+        <div class="hint" id="v-dday-hint">—</div>
+      </div>
+      <div class="card">
+        <div class="label">귀가 후 청구서</div>
+        <div class="value" id="v-bill">—</div>
+        <div class="hint" id="v-bill-hint">—</div>
+      </div>
+    </div>
+    <div class="verdict" id="v-verdict">지출을 추가하면 파산 시각을 계산합니다<small>아래 '지출 기록'에 하루 지출을 넣어 보세요.</small></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <section>
+    <h2 class="sec">여행 설정 <span class="tag">입력 즉시 재계산</span></h2>
+    <div class="panel">
+      <div class="grid-setup">
+        <div>
+          <label class="f" for="in-budget">총 예산</label>
+          <div class="unit"><input id="in-budget" type="number" min="0" step="10000" inputmode="numeric" value="800000"><span class="suffix">원</span></div>
+        </div>
+        <div>
+          <label class="f" for="in-start">출발일</label>
+          <input id="in-start" type="date">
+        </div>
+        <div>
+          <label class="f" for="in-days">여행 일수</label>
+          <div class="unit"><input id="in-days" type="number" min="1" max="30" step="1" inputmode="numeric" value="4"><span class="suffix">일</span></div>
+        </div>
+        <div>
+          <label class="f" for="in-people">인원</label>
+          <div class="unit"><input id="in-people" type="number" min="1" max="10" step="1" inputmode="numeric" value="2"><span class="suffix">명</span></div>
+        </div>
+        <div>
+          <label class="f" for="in-months">할부 개월</label>
+          <div class="unit"><input id="in-months" type="number" min="3" max="24" step="1" inputmode="numeric" value="12"><span class="suffix">개월</span></div>
+        </div>
+        <div>
+          <label class="f" for="in-rate">연 할부 수수료율</label>
+          <div class="unit"><input id="in-rate" type="number" min="0" max="40" step="0.1" inputmode="decimal" value="15.0"><span class="suffix">%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">지출 기록 <span class="tag" id="tag-count">0건</span></h2>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th style="width:86px">일차</th><th style="width:170px">카테고리</th><th class="num" style="width:150px">금액</th><th style="width:52px"><span class="sr">삭제</span></th></tr>
+          </thead>
+          <tbody id="rec-body"></tbody>
+        </table>
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-primary" id="btn-add" type="button">지출 추가</button>
+        <button class="btn btn-ghost" id="btn-example" type="button">예시 값</button>
+        <button class="btn btn-danger" id="btn-clear" type="button">전체 비우기</button>
+      </div>
+      <div class="sumline"><span>합계 <b id="v-sum">0원</b></span><span id="v-sum-sub">기록 0건 · 하루 평균 —</span></div>
+      <div class="stack" id="v-stack" aria-hidden="true"></div>
+      <div class="legend" id="v-legend"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">소진 곡선 <span class="tag">예산선과 누적 지출</span></h2>
+    <div class="panel">
+      <div class="chart-wrap" id="chart-wrap">
+        <div class="tooltip" id="chart-tip" role="status"></div>
+        <div id="chart-host"></div>
+      </div>
+      <p class="sub" id="chart-note" style="margin-top:8px">점에 마우스를 올리거나 손가락으로 짚으면 그날 숫자가 보입니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">일자별 잔고 <span class="tag">안전 30% 이상 · 주의 30% 미만 · 파산</span></h2>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th style="width:120px">일차</th><th class="num">그날 지출</th><th class="num">누적</th><th class="num">남은 돈</th><th style="width:78px">상태</th></tr>
+          </thead>
+          <tbody id="daily-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div class="panel">
+        <div class="label" style="font-size:12px;color:var(--muted);font-weight:800">하루 허용액</div>
+        <div class="big" id="v-allow">—</div>
+        <p class="sub" id="v-allow-sub">—</p>
+      </div>
+      <div class="panel">
+        <div class="label" style="font-size:12px;color:var(--muted);font-weight:800">파산 방지 절감액</div>
+        <div class="big" id="v-need">—</div>
+        <p class="sub" id="v-need-sub">—</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">절감 시뮬레이터 <span class="tag">하루에 얼마를 줄이면 될까</span></h2>
+    <div class="panel">
+      <div class="simbar">
+        <input id="in-cut" type="range" min="0" max="50000" step="1000" value="0" aria-label="하루 절감액">
+        <span class="simval money" id="v-cut">0원</span>
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-soft" type="button" data-cut="4000">커피 4,000원</button>
+        <button class="btn btn-soft" type="button" data-cut="12000">택시 12,000원</button>
+        <button class="btn btn-soft" type="button" data-cut="25000">기념품 25,000원</button>
+      </div>
+      <div class="sumline" style="margin-top:14px">
+        <span>여행 기간 동안 <b id="v-saved">0원</b> 남습니다</span>
+        <span id="v-extend">—</span>
+      </div>
+      <div id="v-blocked" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">귀가 후 청구서 <span class="tag">초과분은 할부로 옵니다</span></h2>
+    <div class="receipt">
+      <h3>여행 파산 관측소 · 정산</h3>
+      <div class="rline"><span>예산 초과액</span><b id="v-r-over">0원</b></div>
+      <div class="rline"><span>할부 개월</span><b id="v-r-months">12개월</b></div>
+      <div class="rline"><span>연 할부 수수료율</span><b id="v-r-rate">15.0%</b></div>
+      <div class="rline"><span>총 할부 수수료</span><b id="v-r-fee">0원</b></div>
+      <div class="rline"><span>월 상환액</span><b id="v-r-monthly">0원</b></div>
+      <div class="rtotal"><span>총 상환액</span><b id="v-r-total">0원</b></div>
+      <p class="sub" id="v-r-line" style="margin-top:12px">—</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">프리셋 <span class="tag">눌러서 채워 보기</span></h2>
+    <div class="presets" id="preset-host"></div>
+  </section>
+
+  <section>
+    <details class="formula">
+      <summary>계산식 — 이 앱이 숫자를 만드는 방식</summary>
+      <ol>
+        <li>남은 예산 = 총 예산 − 누적 지출 합계.</li>
+        <li>누적 지출은 출발일을 D+1로 두고 일차 순서대로 더합니다.</li>
+        <li>파산 D-day는 누적 지출이 처음으로 총 예산을 넘는 날입니다. 그날 지출이 09:00~22:00(13시간) 사이에 고르게 나간다고 보고, 그날 시작 시점의 남은 예산을 그날 지출로 나눈 비율만큼 지난 시각을 분 단위로 계산합니다. 예를 들어 그날 시작 잔액이 100,000원이고 그날 지출이 167,000원이면 100,000÷167,000=0.599 → 09:00에서 7시간 47분 뒤인 16:47입니다.</li>
+        <li>남은 일수 = 여행 일수 − 마지막으로 기록한 일차. 0이면 여행 종료입니다.</li>
+        <li>하루 허용액 = 남은 예산 ÷ 남은 일수. 남은 예산이 0원 이하이거나 남은 일수가 0이면 0원입니다.</li>
+        <li>귀가 후 청구서: 초과액 = 누적 지출 − 총 예산(0원 미만이면 0원). 원금균등분할을 가정해 총 할부 수수료 = 초과액 × 연 수수료율 × (개월 수 + 1) ÷ 24, 월 상환액 = (초과액 + 총 수수료) ÷ 개월 수입니다. 계산은 반올림하지 않고 표시에서만 원 단위로 반올림합니다.</li>
+        <li>파산 방지 필요 절감액(하루) = 초과액 ÷ 여행 일수.</li>
+        <li>절감 시뮬레이터: 하루에 X원을 줄이면 여행 기간 동안 X × 여행 일수가 남습니다. 하루 평균 지출 = 누적 지출 ÷ 여행 일수이고, 파산이 밀리는 일수 = (X × 여행 일수) ÷ 하루 평균 지출입니다. 필요 절감액 이상이면 파산을 막습니다.</li>
+        <li>금액은 원 단위로 천 단위 콤마를 찍고, 비율은 소수 첫째 자리까지 보여 줍니다.</li>
+      </ol>
+    </details>
+  </section>
+
+  <footer class="foot">
+    여행 파산 관측소 · 여행이 끝나기 전에 통장이 끝나는 날<br>
+    입력한 값은 이 브라우저에만 저장되고 어디로도 보내지 않습니다. 외부 API·로그인·결제·광고를 쓰지 않는 한 페이지 앱입니다.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var CATS = [
+    {key:"숙박", color:"#EA580C"},
+    {key:"식비", color:"#0891B2"},
+    {key:"교통", color:"#6366F1"},
+    {key:"관광", color:"#16A34A"},
+    {key:"쇼핑", color:"#DB2777"},
+    {key:"기타", color:"#94A3B8"}
+  ];
+  var CAT_COLOR = {};
+  CATS.forEach(function(c){ CAT_COLOR[c.key] = c.color; });
+
+  var PRESETS = [
+    {
+      id:"jeju", name:"제주 3박4일", meta:"2인 · 80만 원",
+      budget:800000, days:4, people:2, months:12, rate:15.0,
+      records:[
+        [1,"숙박",180000],[1,"식비",62000],[1,"교통",48000],
+        [2,"식비",84000],[2,"관광",36000],[2,"교통",22000],
+        [3,"쇼핑",145000],[3,"식비",96000],[3,"교통",27000],
+        [4,"식비",52000],[4,"교통",55000],[4,"쇼핑",60000]
+      ]
+    },
+    {
+      id:"osaka", name:"오사카 4박5일", meta:"2인 · 150만 원",
+      budget:1500000, days:5, people:2, months:12, rate:15.0,
+      records:[
+        [1,"숙박",505000],[1,"교통",96000],[1,"식비",58000],
+        [2,"식비",92000],[2,"관광",48000],[2,"교통",24000],
+        [3,"쇼핑",448000],[3,"식비",76000],
+        [4,"관광",31000],[4,"식비",84000],
+        [5,"식비",42000],[5,"교통",88000]
+      ]
+    },
+    {
+      id:"bangkok", name:"방콕 5박6일", meta:"2인 · 120만 원",
+      budget:1200000, days:6, people:2, months:12, rate:15.0,
+      records:[
+        [1,"숙박",260000],[1,"교통",74000],[1,"식비",44000],
+        [2,"식비",68000],[2,"관광",39000],
+        [3,"식비",72000],[3,"관광",46000],
+        [4,"쇼핑",96000],[4,"식비",61000],
+        [5,"관광",52000],[5,"식비",58000],
+        [6,"교통",62000]
+      ]
+    },
+    {
+      id:"domestic", name:"국내 1박2일", meta:"1인 · 25만 원",
+      budget:250000, days:2, people:1, months:3, rate:15.0,
+      records:[
+        [1,"숙박",92000],[1,"식비",34000],[1,"교통",26000],[1,"관광",12000],
+        [2,"식비",28000],[2,"교통",24000],[2,"쇼핑",18000],[2,"기타",9000]
+      ]
+    }
+  ];
+
+  var KEY = "travel-bankruptcy-observatory-v1";
+  var els = {};
+  var state = null;
+
+  function $(id){ return document.getElementById(id); }
+  function num(v){ var n = Number(v); return isFinite(n) ? n : 0; }
+  function clampInt(v, lo, hi){
+    var n = Math.round(num(v));
+    if(n < lo) n = lo;
+    if(n > hi) n = hi;
+    return n;
+  }
+  function won(n){ return Math.round(n).toLocaleString("ko-KR") + "원"; }
+  function pct1(x){ return (Math.round(x * 10) / 10).toFixed(1); }
+  function todayISO(){
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+  function uid(){ return "r" + Math.random().toString(36).slice(2, 9); }
+
+  function defaultState(){
+    return { budget:0, start:todayISO(), days:4, people:2, months:12, rate:15.0, records:[], cut:0, preset:"jeju" };
+  }
+
+  function load(){
+    var s = defaultState();
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var o = JSON.parse(raw);
+        if(o && typeof o === "object"){
+          s.budget = num(o.budget);
+          s.start = typeof o.start === "string" && o.start ? o.start : todayISO();
+          s.days = clampInt(o.days, 1, 30);
+          s.people = clampInt(o.people, 1, 10);
+          s.months = clampInt(o.months, 3, 24);
+          s.rate = num(o.rate);
+          s.cut = Math.max(0, Math.min(50000, num(o.cut)));
+          s.preset = typeof o.preset === "string" ? o.preset : "jeju";
+          s.records = Array.isArray(o.records) ? o.records.filter(function(r){
+            return r && typeof r === "object";
+          }).map(function(r){
+            var cat = CAT_COLOR[r.cat] ? r.cat : "기타";
+            return { id: typeof r.id === "string" ? r.id : uid(), day: clampInt(r.day, 1, 30), cat: cat, amount: Math.max(0, num(r.amount)) };
+          }) : [];
+          return s;
+        }
+      }
+    }catch(e){ /* 저장소를 못 쓰면 기본값으로 시작한다 */ }
+    return applyPreset(defaultState(), "jeju");
+  }
+
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ /* 저장 불가 환경은 무시 */ }
+  }
+
+  function applyPreset(s, id){
+    var p = null;
+    for(var i = 0; i < PRESETS.length; i++){ if(PRESETS[i].id === id){ p = PRESETS[i]; break; } }
+    if(!p) p = PRESETS[0];
+    s.budget = p.budget;
+    s.days = p.days;
+    s.people = p.people;
+    s.months = p.months;
+    s.rate = p.rate;
+    s.preset = p.id;
+    s.cut = 0;
+    s.start = todayISO();
+    s.records = p.records.map(function(r){ return { id: uid(), day: r[0], cat: r[1], amount: r[2] }; });
+    return s;
+  }
+
+  function analyze(s){
+    var days = clampInt(s.days, 1, 30);
+    var budget = Math.max(0, num(s.budget));
+    var rate = Math.max(0, num(s.rate)) / 100;
+    var months = clampInt(s.months, 3, 24);
+
+    var daily = {};
+    var total = 0;
+    s.records.forEach(function(r){
+      var d = clampInt(r.day, 1, days);
+      var a = Math.max(0, num(r.amount));
+      if(a <= 0) return;
+      daily[d] = (daily[d] || 0) + a;
+      total += a;
+    });
+
+    var lastDay = 0;
+    for(var key in daily){ if(Object.prototype.hasOwnProperty.call(daily, key)){ lastDay = Math.max(lastDay, Number(key)); } }
+
+    var cum = 0, bankrupt = null, rows = [];
+    for(var d = 1; d <= days; d++){
+      var before = budget - cum;
+      var spend = daily[d] || 0;
+      cum += spend;
+      rows.push({ day:d, spend:spend, cum:cum, left: budget - cum });
+      if(!bankrupt && spend > 0 && cum > budget){
+        var frac = before / spend;
+        if(frac < 0) frac = 0;
+        if(frac > 1) frac = 1;
+        bankrupt = { day:d, hour: 9 + 13 * frac, frac: frac };
+      }
+    }
+
+    var remainingDays = days - lastDay;
+    var allowance = remainingDays > 0 ? Math.max(0, budget - total) / remainingDays : 0;
+    var over = Math.max(0, total - budget);
+    var fee = over * rate * (months + 1) / 24;
+    var monthly = months > 0 ? (over + fee) / months : 0;
+    var needCut = days > 0 ? over / days : 0;
+    var avgDay = days > 0 ? total / days : 0;
+    var usedPct = budget > 0 ? total / budget * 100 : (total > 0 ? 100 : 0);
+
+    var catTotals = {};
+    s.records.forEach(function(r){
+      var a = Math.max(0, num(r.amount));
+      if(a <= 0) return;
+      catTotals[r.cat] = (catTotals[r.cat] || 0) + a;
+    });
+
+    return {
+      days: days, budget: budget, months: months, ratePct: Math.max(0, num(s.rate)),
+      total: total, lastDay: lastDay, rows: rows, bankrupt: bankrupt,
+      remainingDays: remainingDays, allowance: allowance, over: over,
+      fee: fee, monthly: monthly, totalPay: over + fee,
+      needCut: needCut, avgDay: avgDay, usedPct: usedPct, catTotals: catTotals,
+      hasRecords: total > 0
+    };
+  }
+
+  function timeText(hour){
+    var hh = Math.floor(hour);
+    var mm = Math.round((hour - hh) * 60);
+    if(mm === 60){ hh += 1; mm = 0; }
+    return { hh: hh, mm: mm, clock: String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0") };
+  }
+  function koreanTime(hour){
+    var t = timeText(hour);
+    var period = t.hh < 12 ? "오전" : "오후";
+    var h12 = t.hh % 12 === 0 ? 12 : t.hh % 12;
+    return period + " " + h12 + "시" + (t.mm ? " " + t.mm + "분" : "");
+  }
+  function dateLabel(iso, addDays){
+    if(!iso) return "";
+    var parts = iso.split("-");
+    if(parts.length !== 3) return "";
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if(isNaN(d.getTime())) return "";
+    d.setDate(d.getDate() + (addDays || 0));
+    var wd = ["일","월","화","수","목","금","토"][d.getDay()];
+    return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + wd + ")";
+  }
+
+  function renderHero(a){
+    var left = a.budget - a.total;
+    $("v-total").textContent = won(a.total);
+    $("v-total-hint").textContent = a.hasRecords ? ("예산 대비 " + pct1(a.usedPct) + "%") : "예산 대비 0.0%";
+    var barW = Math.max(0, Math.min(100, a.usedPct));
+    $("v-total-bar").style.width = barW + "%";
+
+    var leftEl = $("v-left");
+    leftEl.textContent = won(left);
+    leftEl.className = "value " + (left < 0 ? "red" : "");
+    $("v-left-hint").textContent = a.hasRecords ? (left < 0 ? (won(-left) + " 초과") : ("예산의 " + pct1(a.budget > 0 ? left / a.budget * 100 : 0) + "% 남음")) : "예산 " + won(a.budget);
+
+    var dEl = $("v-dday");
+    if(a.bankrupt){
+      dEl.textContent = "D+" + a.bankrupt.day + " · " + timeText(a.bankrupt.hour).clock;
+      dEl.className = "value red";
+      $("v-dday-hint").textContent = dateLabel(state.start, a.bankrupt.day - 1) + " " + koreanTime(a.bankrupt.hour);
+    }else{
+      dEl.textContent = a.hasRecords ? "파산 없음" : "—";
+      dEl.className = "value " + (a.hasRecords ? "teal" : "");
+      $("v-dday-hint").textContent = a.hasRecords ? "예산 안에서 여행이 끝납니다" : "지출을 기록하면 계산됩니다";
+    }
+
+    var billEl = $("v-bill");
+    billEl.textContent = a.over > 0 ? won(a.totalPay) : (a.hasRecords ? "0원" : "—");
+    billEl.className = "value " + (a.over > 0 ? "red" : "");
+    $("v-bill-hint").textContent = a.over > 0
+      ? ("초과 " + won(a.over) + " + 할부 이자 " + won(a.fee))
+      : (a.hasRecords ? "초과 지출 없음" : "예산을 넘으면 계산됩니다");
+
+    var v = $("v-verdict");
+    if(!a.hasRecords){
+      v.innerHTML = "지출을 추가하면 파산 시각을 계산합니다<small>아래 '지출 기록'에 하루 지출을 넣어 보세요.</small>";
+    }else if(a.bankrupt){
+      v.innerHTML = "지금 속도면 " + a.bankrupt.day + "일 차 " + koreanTime(a.bankrupt.hour) + "에 통장이 끝납니다<small>" + won(a.over) + " 초과 · 하루 " + won(a.needCut) + "씩 줄이면 파산을 막습니다</small>";
+    }else{
+      v.innerHTML = "파산 없이 끝납니다<small>예산 " + won(a.budget) + " 중 " + won(a.total) + " 사용 · " + won(Math.max(0, a.budget - a.total)) + " 남음</small>";
+    }
+  }
+
+  function renderRecords(){
+    var body = $("rec-body");
+    var html = "";
+    state.records.forEach(function(r, i){
+      html += '<tr data-id="' + r.id + '">';
+      html += '<td><select class="rec-day" aria-label="일차">';
+      for(var d = 1; d <= state.days; d++){
+        html += '<option value="' + d + '"' + (d === r.day ? " selected" : "") + ">D+" + d + "</option>";
+      }
+      html += '</select></td>';
+      html += '<td><div class="catcell"><span class="dot" style="background:' + (CAT_COLOR[r.cat] || "#94A3B8") + '"></span><select class="rec-cat" aria-label="카테고리">';
+      CATS.forEach(function(c){
+        html += '<option value="' + c.key + '"' + (c.key === r.cat ? " selected" : "") + ">" + c.key + "</option>";
+      });
+      html += '</select></div></td>';
+      html += '<td class="num"><input class="rec-amt" type="number" min="0" step="1000" inputmode="numeric" value="' + r.amount + '" aria-label="금액" style="text-align:right"></td>';
+      html += '<td><div class="rowact"><button class="del" type="button" aria-label="이 지출 삭제" data-del="' + r.id + '">'
+            + '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
+            + "</button></div></td>";
+      html += "</tr>";
+    });
+    if(state.records.length === 0){
+      html = '<tr><td colspan="4" style="color:#94A3B8;font-size:12.5px;padding:16px 8px">기록이 없습니다. ’지출 추가’를 누르거나 ’예시 값’을 눌러 보세요.</td></tr>';
+    }
+    body.innerHTML = html;
+    $("tag-count").textContent = state.records.length + "건";
+  }
+
+  function renderSummary(a){
+    $("v-sum").textContent = won(a.total);
+    $("v-sum-sub").textContent = a.hasRecords
+      ? ("기록 " + state.records.length + "건 · 하루 평균 " + won(a.avgDay))
+      : "기록 0건 · 하루 평균 —";
+
+    var order = CATS.slice().sort(function(x, y){
+      return (a.catTotals[y.key] || 0) - (a.catTotals[x.key] || 0);
+    });
+    var stack = "";
+    var legend = "";
+    order.forEach(function(c){
+      var v = a.catTotals[c.key] || 0;
+      if(v <= 0) return;
+      var w = a.total > 0 ? (v / a.total * 100) : 0;
+      stack += '<span style="width:' + w.toFixed(3) + '%;background:' + c.color + '" title="' + c.key + " " + won(v) + '"></span>';
+      legend += '<span><i style="background:' + c.color + '"></i>' + c.key + " " + won(v) + "</span>";
+    });
+    $("v-stack").innerHTML = stack;
+    $("v-legend").innerHTML = legend || '<span style="color:#94A3B8">카테고리 합계가 여기에 표시됩니다.</span>';
+  }
+
+  function renderDaily(a){
+    var html = "";
+    a.rows.forEach(function(r){
+      var badge;
+      var leftPct = a.budget > 0 ? r.left / a.budget * 100 : (r.left < 0 ? -1 : 100);
+      if(r.left < 0){ badge = '<span class="badge b-fail">파산</span>'; }
+      else if(leftPct < 30){ badge = '<span class="badge b-warn">주의</span>'; }
+      else { badge = '<span class="badge b-safe">안전</span>'; }
+      var dim = (a.bankrupt && r.day > a.bankrupt.day) ? ' class="dim"' : "";
+      var lb = dateLabel(state.start, r.day - 1);
+      html += "<tr" + dim + "><td>D+" + r.day + (lb ? '<div style="font-size:11px;color:#94A3B8">' + lb + "</div>" : "") + "</td>";
+      html += '<td class="num">' + (r.spend > 0 ? won(r.spend) : "—") + "</td>";
+      html += '<td class="num">' + won(r.cum) + "</td>";
+      html += '<td class="num"' + (r.left < 0 ? ' style="color:#DC2626"' : "") + ">" + won(r.left) + "</td>";
+      html += "<td>" + badge + "</td></tr>";
+    });
+    $("daily-body").innerHTML = html;
+  }
+
+  function niceMax(v){
+    if(v <= 0) return 10000;
+    var step = Math.pow(10, Math.floor(Math.log10(v)));
+    var m = Math.ceil(v / step);
+    return m * step;
+  }
+
+  function renderChart(a){
+    var W = 680, H = 320, padL = 62, padR = 18, padT = 22, padB = 40;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var yMax = niceMax(Math.max(a.budget, a.total, 1) * 1.08);
+    function y(v){ return padT + plotH - (v / yMax) * plotH; }
+    function x(d){
+      if(a.days <= 1) return padL + plotW / 2;
+      return padL + ((d - 1) / (a.days - 1)) * plotW;
+    }
+
+    var s = "";
+    s += '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="일차별 누적 지출 곡선과 예산선">';
+    s += '<defs><linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1">'
+       + '<stop offset="0%" stop-color="#EA580C" stop-opacity="0.20"/>'
+       + '<stop offset="100%" stop-color="#EA580C" stop-opacity="0"/>'
+       + "</linearGradient></defs>";
+
+    var ticks = 4;
+    for(var i = 0; i <= ticks; i++){
+      var v = yMax * i / ticks;
+      var yy = y(v);
+      s += '<line x1="' + padL + '" y1="' + yy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yy.toFixed(1) + '" stroke="#EFE7DB" stroke-width="1"/>';
+      s += '<text x="' + (padL - 8) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#94A3B8">' + Math.round(v / 10000) + "만</text>";
+    }
+
+    var yb = y(a.budget);
+    s += '<line x1="' + padL + '" y1="' + yb.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yb.toFixed(1) + '" stroke="#0891B2" stroke-width="1.8" stroke-dasharray="6 5"/>';
+    s += '<text x="' + (W - padR) + '" y="' + (yb - 7).toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="#0891B2">예산 ' + (a.budget / 10000) + "만</text>";
+
+    var pts = a.rows.map(function(r){ return { d: r.day, cum: r.cum, spend: r.spend }; });
+    var path = "", area = "";
+    pts.forEach(function(p, idx){
+      var cmd = (idx === 0 ? "M" : "L") + x(p.d).toFixed(1) + " " + y(p.cum).toFixed(1);
+      path += cmd + " ";
+      area += cmd + " ";
+    });
+    if(pts.length > 1){
+      area += "L" + x(pts[pts.length - 1].d).toFixed(1) + " " + (padT + plotH) + " L" + x(pts[0].d).toFixed(1) + " " + (padT + plotH) + " Z";
+      s += '<path d="' + area + '" fill="url(#fillGrad)"/>';
+    }
+    if(pts.length === 1){
+      s += '<circle cx="' + x(pts[0].d).toFixed(1) + '" cy="' + y(pts[0].cum).toFixed(1) + '" r="4.5" fill="#EA580C"/>';
+    }
+    s += '<path d="' + path + '" fill="none" stroke="#EA580C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+
+    pts.forEach(function(p){
+      if(p.cum <= 0) return;
+      s += '<circle cx="' + x(p.d).toFixed(1) + '" cy="' + y(p.cum).toFixed(1) + '" r="4" fill="#fff" stroke="#EA580C" stroke-width="2.4"/>';
+    });
+
+    if(a.bankrupt){
+      var xd = x(a.bankrupt.day);
+      if(a.days > 1 && a.bankrupt.day > 1){
+        var xPrev = x(a.bankrupt.day - 1);
+        xd = xPrev + (xd - xPrev) * a.bankrupt.frac;
+      }
+      var xb = Math.min(W - padR - 2, Math.max(padL + 2, xd));
+      s += '<line x1="' + xb.toFixed(1) + '" y1="' + padT + '" x2="' + xb.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#DC2626" stroke-width="1.4" stroke-dasharray="3 4" opacity="0.7"/>';
+      s += '<circle cx="' + xb.toFixed(1) + '" cy="' + yb.toFixed(1) + '" r="6.5" fill="#DC2626" stroke="#fff" stroke-width="2.5"/>';
+      var lx = Math.min(W - padR - 64, Math.max(padL + 4, xb - 26));
+      s += '<g><rect x="' + lx.toFixed(1) + '" y="' + (yb + 10).toFixed(1) + '" width="64" height="20" rx="6" fill="#DC2626"/>'
+         + '<text x="' + (lx + 32).toFixed(1) + '" y="' + (yb + 24).toFixed(1) + '" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff">파산</text></g>';
+    }
+
+    var labelStep = a.days > 14 ? Math.ceil(a.days / 7) : (a.days > 8 ? 2 : 1);
+    for(var d = 1; d <= a.days; d++){
+      var xt = x(d);
+      if(d === 1 || d === a.days || d % labelStep === 0){
+        s += '<text x="' + xt.toFixed(1) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="11" fill="#8A8175">D+' + d + "</text>";
+      }
+      var colW = a.days > 1 ? (plotW / (a.days - 1)) : plotW;
+      s += '<rect class="hit" data-day="' + d + '" x="' + (xt - colW / 2).toFixed(1) + '" y="' + padT + '" width="' + colW.toFixed(1) + '" height="' + plotH + '" fill="transparent"/>';
+    }
+    s += "</svg>";
+    $("chart-host").innerHTML = s;
+
+    var host = $("chart-host");
+    var tip = $("chart-tip");
+    var wrapEl = $("chart-wrap");
+    Array.prototype.forEach.call(host.querySelectorAll(".hit"), function(rect){
+      function show(ev){
+        var d = Number(rect.getAttribute("data-day"));
+        var row = a.rows[d - 1];
+        if(!row) return;
+        var lb = dateLabel(state.start, d - 1);
+        tip.innerHTML = "D+" + d + (lb ? " · " + lb : "") + "<br>누적 " + won(row.cum) + " / 그날 " + won(row.spend);
+        var rw = wrapEl.getBoundingClientRect();
+        var svgBox = host.querySelector("svg").getBoundingClientRect();
+        var px = (ev && typeof ev.clientX === "number" ? ev.clientX : rw.left + rw.width / 2) - rw.left;
+        var py = svgBox.top - rw.top + 6;
+        tip.style.left = Math.max(4, Math.min(rw.width - 170, px + 10)) + "px";
+        tip.style.top = Math.max(0, py) + "px";
+        tip.className = "tooltip on";
+      }
+      function hide(){ tip.className = "tooltip"; }
+      rect.addEventListener("pointerenter", show);
+      rect.addEventListener("pointermove", show);
+      rect.addEventListener("pointerleave", hide);
+      rect.addEventListener("touchstart", show, {passive:true});
+    });
+  }
+
+  function renderAllowance(a){
+    var left = a.budget - a.total;
+    if(!a.hasRecords){
+      $("v-allow").textContent = "—";
+      $("v-allow-sub").textContent = "지출을 기록하면 남은 날의 하루 허용액이 나옵니다.";
+      return;
+    }
+    if(a.remainingDays <= 0){
+      $("v-allow").textContent = "여행 종료";
+      $("v-allow-sub").textContent = "마지막 일차까지 기록했습니다 · 남은 예산 " + won(left);
+      return;
+    }
+    if(left < 0){
+      $("v-allow").textContent = "이미 " + won(-left) + " 초과";
+      $("v-allow-sub").textContent = "남은 " + a.remainingDays + "일은 허용액 0원입니다.";
+      return;
+    }
+    $("v-allow").textContent = won(a.allowance);
+    $("v-allow-sub").textContent = "남은 " + a.remainingDays + "일 동안 하루 " + won(a.allowance) + "씩 쓸 수 있습니다.";
+  }
+
+  function renderNeed(a){
+    if(!a.hasRecords){
+      $("v-need").textContent = "—";
+      $("v-need-sub").textContent = "지출을 기록하면 필요한 절감액이 나옵니다.";
+      return;
+    }
+    if(a.over <= 0){
+      $("v-need").textContent = "0원";
+      $("v-need-sub").textContent = "이미 예산 안에서 끝납니다 · 여유 " + won(a.budget - a.total);
+      return;
+    }
+    $("v-need").textContent = won(a.needCut);
+    $("v-need-sub").textContent = "하루 " + won(a.needCut) + "만 줄이면 파산을 막습니다 (" + a.days + "일 기준).";
+  }
+
+  function renderSim(a){
+    var cut = Math.max(0, Math.min(50000, num(state.cut)));
+    $("in-cut").value = String(cut);
+    $("v-cut").textContent = won(cut);
+    var saved = cut * a.days;
+    var ext = a.avgDay > 0 ? saved / a.avgDay : 0;
+    $("v-saved").textContent = won(saved);
+
+    if(!a.hasRecords){
+      $("v-extend").textContent = "지출을 기록하면 밀리는 일수가 나옵니다";
+      $("v-blocked").innerHTML = "";
+      return;
+    }
+    var blocked = a.over > 0 && cut >= a.needCut;
+    if(a.over <= 0){
+      $("v-extend").textContent = "파산 없이 끝나는 여행입니다";
+      $("v-blocked").innerHTML = '<span class="badge b-safe">여유 ' + won(a.budget - a.total) + "</span>";
+      return;
+    }
+    $("v-extend").textContent = "파산이 " + ext.toFixed(2) + "일 밀립니다";
+    $("v-blocked").innerHTML = blocked
+      ? '<span class="badge b-safe">파산 막음</span> <span style="font-size:12px;color:#64748B">필요 절감액 ' + won(a.needCut) + " 이상</span>"
+      : '<span class="badge b-warn">아직 못 막음</span> <span style="font-size:12px;color:#64748B">' + won(Math.max(0, a.needCut - cut)) + " 더 줄여야 합니다</span>";
+  }
+
+  function renderReceipt(a){
+    $("v-r-over").textContent = won(a.over);
+    $("v-r-months").textContent = a.months + "개월";
+    $("v-r-rate").textContent = pct1(a.ratePct) + "%";
+    $("v-r-fee").textContent = won(a.fee);
+    $("v-r-monthly").textContent = won(a.monthly);
+    $("v-r-total").textContent = won(a.totalPay);
+    $("v-r-line").textContent = a.over > 0
+      ? "여행이 끝난 뒤 " + a.months + "개월 동안 매달 " + won(a.monthly) + "씩 갚습니다."
+      : "예산을 넘지 않아 청구서가 없습니다.";
+  }
+
+  function renderPresets(){
+    var html = "";
+    PRESETS.forEach(function(p){
+      html += '<button class="preset" type="button" data-preset="' + p.id + '" aria-pressed="' + (state.preset === p.id ? "true" : "false") + '">'
+            + "<b>" + p.name + "</b><span>" + p.meta + "</span></button>";
+    });
+    $("preset-host").innerHTML = html;
+  }
+
+  function syncInputs(){
+    $("in-budget").value = String(state.budget);
+    $("in-start").value = state.start;
+    $("in-days").value = String(state.days);
+    $("in-people").value = String(state.people);
+    $("in-months").value = String(state.months);
+    $("in-rate").value = (Math.round(num(state.rate) * 10) / 10).toFixed(1);
+  }
+
+  function renderAll(opts){
+    var skipRecords = opts && opts.skipRecords;
+    var a = analyze(state);
+    renderHero(a);
+    if(!skipRecords){ renderRecords(); }
+    renderSummary(a);
+    renderChart(a);
+    renderDaily(a);
+    renderAllowance(a);
+    renderNeed(a);
+    renderSim(a);
+    renderReceipt(a);
+    renderPresets();
+    var tag = $("tag-count");
+    tag.textContent = state.records.length + "건";
+  }
+
+  function rerender(){ save(); renderAll({ skipRecords:true }); }
+
+  function bind(){
+    $("in-budget").addEventListener("input", function(){
+      state.budget = Math.max(0, num(this.value));
+      rerender();
+    });
+    $("in-start").addEventListener("input", function(){
+      state.start = this.value || todayISO();
+      rerender();
+    });
+    $("in-days").addEventListener("input", function(){
+      var v = clampInt(this.value, 1, 30);
+      state.days = v;
+      state.records.forEach(function(r){ if(r.day > v) r.day = v; });
+      save();
+      renderAll();
+    });
+    $("in-people").addEventListener("input", function(){
+      state.people = clampInt(this.value, 1, 10);
+      rerender();
+    });
+    $("in-months").addEventListener("input", function(){
+      state.months = clampInt(this.value, 3, 24);
+      rerender();
+    });
+    $("in-rate").addEventListener("input", function(){
+      state.rate = Math.max(0, Math.min(40, num(this.value)));
+      rerender();
+    });
+
+    $("btn-add").addEventListener("click", function(){
+      var day = state.records.length ? state.records[state.records.length - 1].day : 1;
+      state.records.push({ id: uid(), day: Math.min(day, state.days), cat: "식비", amount: 0 });
+      save();
+      renderAll();
+      var rows = $("rec-body").querySelectorAll("tr");
+      var last = rows[rows.length - 1];
+      if(last){
+        var inp = last.querySelector(".rec-amt");
+        if(inp){ inp.focus(); inp.select(); }
+      }
+    });
+
+    $("btn-example").addEventListener("click", function(){
+      applyPreset(state, state.preset || "jeju");
+      save();
+      syncInputs();
+      renderAll();
+    });
+
+    $("btn-clear").addEventListener("click", function(){
+      state.budget = 0;
+      state.records = [];
+      state.cut = 0;
+      save();
+      syncInputs();
+      renderAll();
+    });
+
+    $("rec-body").addEventListener("input", function(ev){
+      var t = ev.target;
+      var tr = t.closest ? t.closest("tr") : null;
+      if(!tr) return;
+      var id = tr.getAttribute("data-id");
+      var rec = null;
+      state.records.forEach(function(r){ if(r.id === id) rec = r; });
+      if(!rec) return;
+      if(t.classList.contains("rec-amt")){
+        rec.amount = Math.max(0, num(t.value));
+        rerender();
+      }else if(t.classList.contains("rec-day")){
+        rec.day = clampInt(t.value, 1, state.days);
+        rerender();
+      }else if(t.classList.contains("rec-cat")){
+        rec.cat = CAT_COLOR[t.value] ? t.value : "기타";
+        var dot = tr.querySelector(".dot");
+        if(dot) dot.style.background = CAT_COLOR[rec.cat];
+        rerender();
+      }
+    });
+
+    $("rec-body").addEventListener("change", function(ev){
+      var t = ev.target;
+      if(t.classList && t.classList.contains("rec-day")){
+        var tr = t.closest ? t.closest("tr") : null;
+        if(!tr) return;
+        var id = tr.getAttribute("data-id");
+        state.records.forEach(function(r){ if(r.id === id) r.day = clampInt(t.value, 1, state.days); });
+        rerender();
+      }
+    });
+
+    $("rec-body").addEventListener("click", function(ev){
+      var btn = ev.target.closest ? ev.target.closest("[data-del]") : null;
+      if(!btn) return;
+      var id = btn.getAttribute("data-del");
+      state.records = state.records.filter(function(r){ return r.id !== id; });
+      save();
+      renderAll();
+    });
+
+    $("in-cut").addEventListener("input", function(){
+      state.cut = Math.max(0, Math.min(50000, num(this.value)));
+      var a = analyze(state);
+      renderSim(a);
+      save();
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-cut]"), function(b){
+      b.addEventListener("click", function(){
+        state.cut = num(b.getAttribute("data-cut"));
+        var a = analyze(state);
+        renderSim(a);
+        save();
+      });
+    });
+
+    $("preset-host").addEventListener("click", function(ev){
+      var btn = ev.target.closest ? ev.target.closest("[data-preset]") : null;
+      if(!btn) return;
+      applyPreset(state, btn.getAttribute("data-preset"));
+      save();
+      syncInputs();
+      renderAll();
+    });
+  }
+
+  function init(){
+    state = load();
+    syncInputs();
+    bind();
+    renderAll();
+  }
+
+  if(document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", init);
+  }else{
+    init();
+  }
+})();
+</script>
+</body>
+</html>
